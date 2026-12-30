@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+@@LICENSE@@-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>God's Remix</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:darkblue;font:16px/1.2 monospace}
+body{display:flex;flex-direction:column}
+#stage{flex:1;position:relative;min-height:0;background:#fff}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#msg{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;margin:0;padding:8px;background:darkblue;color:#ffd76a;text-align:center}
+#go{display:flex;gap:4px;padding:4px;margin:0;background:lightskyblue}
+button,input,a{font:inherit;height:44px;border-radius:0;margin:0;padding:0 4px;min-width:40px;touch-action:manipulation}
+button,a{background:#d4e8f7;color:#003;border:2px outset #eef;cursor:pointer;display:grid;place-items:center;text-decoration:none}
+button:hover,a:hover{background:#fff}button:active,a:active{border-style:inset}
+input{flex:1 1 50px;width:50px;min-width:0;text-align:center;background:#fff;color:#000;border:2px inset #cde}
+#rand{flex:2 1 64px}svg{width:18px;height:18px;fill:currentColor;display:block}
+:focus-visible{outline:3px solid #ff0;outline-offset:-3px}
+</style></head><body>
+<div id="stage"><p id="msg" role="status" hidden></p></div>
+<div id="go">
+<button type="button" id="prev" aria-label="Previous"><svg viewBox="0 0 18 18"><path d="M13 1v16L3 9z"/></svg></button>
+<input id="num" autocomplete="off" inputmode="numeric" enterkeyhint="go" maxlength="4" aria-label="Number, 1 to 512">
+<button type="button" id="next" aria-label="Next"><svg viewBox="0 0 18 18"><path d="M5 1v16l10-8z"/></svg></button>
+<button type="button" id="rand">Random</button>
+<button type="button" id="pause" aria-label="Pause"><svg viewBox="0 0 18 18"><path id="pic"/></svg></button>
+<a id="full" target="_blank" rel="noopener" title="Full viewer: save pictures and videos">Full</a>
+</div>
+<script>
+'use strict';
+const TOKENS=@@TOKENS@@,$=id=>document.getElementById(id);
+let cur=0,live=null,next=null,late=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,hush=0;
+const tell=(f,m)=>f&&f.contentWindow&&f.contentWindow.postMessage(m,'*');
+function say(t){clearTimeout(hush);$('msg').textContent=t;$('msg').hidden=!t;if(t)hush=setTimeout(()=>say(''),4000)}
+// The old piece stays on screen until the new one has drawn, so there is no white flash.
+function swap(){clearTimeout(late);if(!next)return;const old=live;live=next;next=null;live.style.zIndex=1;if(old)old.remove();if(paused)tell(live,{pause:true})}
+function show(n){
+  cur=n;$('num').value=n;$('full').href='https://radgoul.github.io/gods-remix-viewer/#'+n;say('');
+  if(next)next.remove();clearTimeout(late);
+  const f=next=document.createElement('iframe');f.title="God's Remix #"+n;f.tabIndex=-1;f.src='art.html#'+TOKENS[n-1].replace(/^0+/,'');
+  if(live)live.style.zIndex=2;$('stage').append(f);late=setTimeout(swap,5000);
+}
+addEventListener('message',e=>{const f=[live,next].find(f=>f&&f.contentWindow===e.source);if(!f||!e.data)return;
+  if(e.data.err){swap();say('This browser could not draw the art. Tap Full to try it there.')}
+  else if(e.data.ready){if(f===next)setTimeout(()=>{if(f===next)swap()},80);else if(paused)setTimeout(()=>tell(f,{pause:true}),80)}});
+function typed(){const v=$('num').value.trim().replace(/^#/,''),n=/^\d+$/.test(v)?+v:0;
+  if(n===cur)return;if(n>=1&&n<=512)show(n);else{$('num').value=cur;say('Type a number from 1 to 512.')}}
+// Not a real form: a locked-down frame blocks those.
+$('num').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();typed();$('num').blur()}};$('num').onchange=typed;$('num').onfocus=()=>$('num').select();
+$('prev').onclick=()=>show((cur+510)%512+1);$('next').onclick=()=>show(cur%512+1);
+$('rand').onclick=()=>{let n;do n=1+Math.floor(Math.random()*512);while(n===cur);show(n)};
+const label=()=>{$('pause').setAttribute('aria-label',paused?'Play':'Pause');$('pic').setAttribute('d',paused?'M4 1v16l12-8z':'M3 1h4v16H3zM11 1h4v16h-4z')};label();
+$('pause').onclick=()=>{paused=!paused;label();tell(live,{pause:paused})};
+/*!
+⠀  ⠀⣠⠶⠾⠟⠃⠀⠀⠀⠀⠀⠀⠈⠙⠳⣆
+    ⣤ ⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀ ⢠ ⣶⣶
+⠘⠁ ⢶⢾⣯⣍⡁⠀⠀⠀⠀  ⢰ ⣨⣿⢸⠄
+⣠⢾ ⣾⣿⣿⣷⠀⠀⠀⠀     ⢠ ⣿⡿⡎
+⠃⢹ ⢿⣿⡟⣹⠀⠀⠀     ⠀⠘ ⣉⣑⠁
+  ⠀⠙ ⣤⠔⠋
+*/
+const want=+new URLSearchParams(location.search).get('n');
+show(want>=1&&want<=512&&want%1===0?want:1+Math.floor(Math.random()*512));
+</script></body></html>
